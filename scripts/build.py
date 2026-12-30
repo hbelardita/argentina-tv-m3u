@@ -276,11 +276,16 @@ def curl_header_args(entry: dict) -> list[str]:
     return args
 
 
-def probe_http(entry: dict, timeout: int = 10) -> tuple[bool, str]:
+def probe_http(
+    entry: dict, timeout: int = 10, use_custom_headers: bool = True
+) -> tuple[bool, str]:
+    header_args = (
+        curl_header_args(entry) if use_custom_headers else ["-A", DEFAULT_UA]
+    )
     cmd = [
         "curl", "-sSL", "--compressed", "--max-time", str(timeout), "--connect-timeout", "6",
         "--max-filesize", "131072", "-i",
-    ] + curl_header_args(entry) + [entry["url"]]
+    ] + header_args + [entry["url"]]
     try:
         proc = subprocess.run(cmd, capture_output=True, timeout=timeout + 5)
     except subprocess.TimeoutExpired:
@@ -428,6 +433,34 @@ def attr_escape(value: str) -> str:
     return str(value).replace('"', "'")
 
 
+def has_custom_headers(entry: dict) -> bool:
+    attrs = entry.get("attrs", {})
+    return bool(
+        entry.get("opts")
+        or attrs.get("http-user-agent")
+        or attrs.get("http-referrer")
+    )
+
+
+def strip_unneeded_headers(entries: list[dict], timeout: int = 10) -> int:
+    """Drop #EXTVLCOPT and http-* attrs when a stream plays without them.
+
+    Strict IPTV players such as SS IPTV on LG webOS ignore #EXTVLCOPT and can
+    skip entries with non-standard directives between #EXTINF and the URL.
+    """
+    stripped = 0
+    for entry in entries:
+        if not has_custom_headers(entry):
+            continue
+        ok, _ = probe_http(entry, timeout, use_custom_headers=False)
+        if ok:
+            entry["opts"] = []
+            entry["attrs"].pop("http-user-agent", None)
+            entry["attrs"].pop("http-referrer", None)
+            stripped += 1
+    return stripped
+
+
 def render(entries: list[dict]) -> str:
     order = {name: idx for idx, name in enumerate(GROUP_ORDER)}
     entries.sort(
@@ -526,6 +559,10 @@ def main() -> int:
 
     merged = dedupe(final)
     print(f"merged: {len(merged)} unique channels")
+
+    stripped = strip_unneeded_headers(merged, args.http_timeout)
+    if stripped:
+        print(f"stripped unneeded custom headers from {stripped} channels")
 
     OUT.write_text(render(merged), encoding="utf-8")
     print(f"wrote {OUT}")

@@ -45,7 +45,11 @@ etc.):
 https://raw.githubusercontent.com/hbelardita/argentina-tv-m3u/main/argentina.m3u
 ```
 
-Alternative CDN mirror:
+Alternative CDN mirror (note: jsDelivr caches `@main` aggressively with
+`s-maxage=43200` / `max-age=604800` and can serve an outdated playlist missing
+recently added channels such as La Nación + or TN; prefer
+`raw.githubusercontent.com` above, or purge the mirror after updates via
+`https://purge.jsdelivr.net/gh/hbelardita/argentina-tv-m3u@main/argentina.m3u`):
 
 ```
 https://cdn.jsdelivr.net/gh/hbelardita/argentina-tv-m3u@main/argentina.m3u
@@ -85,8 +89,16 @@ script from an Argentine connection refreshes the working set.
 
 ## Notes
 
-- Some entries keep `#EXTVLCOPT` headers (`http-user-agent`, `http-referrer`)
-  and matching `EXTINF` attributes when the source requires them.
+- `#EXTVLCOPT` lines and `http-user-agent`/`http-referrer` attributes are
+  omitted whenever a stream responds normally without custom headers, so strict
+  parsers like SS IPTV on LG webOS receive standard `#EXTINF` → URL pairs
+  while keeping VLC compatibility.
+- On LG webOS / SS IPTV, `La Nación +` (`primexclusive.day:443/.../13662`)
+  redirects to HTTPS raw MPEG-TS (`video/mp2t`, no `.m3u8` extension) and `TN`
+  (`dai.google.com/.../master.m3u8`) uses Google DAI dynamic redirects with
+  `#EXT-X-DISCONTINUITY-SEQUENCE`. Both play cleanly in `ffprobe`/VLC; the
+  `broker.cdn.rcs.net.ar` HLS backups for LN+ and El Trece currently time out
+  after redirecting to `access.cdn.rcs.net.ar`.
 - `tvg-id` and `tvg-logo` come from the original sources.
 - This repository only links to publicly available third-party streams; it does
   not host or rebroadcast content. Availability and legality depend on the
