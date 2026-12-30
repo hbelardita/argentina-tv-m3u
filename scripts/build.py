@@ -26,6 +26,7 @@ import unicodedata
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
+from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "argentina.m3u"
@@ -39,6 +40,7 @@ SOURCES = {
 # M3U playlists (currently rata.m3u).
 TIGRE_INDEX_URL = "https://raw.githubusercontent.com/compunilla/Tigre/refs/heads/main/lista.txt"
 TIGRE_BACKUP = ROOT / "sources" / "tigre-argentina.m3u"
+EXTRA_BACKUP = ROOT / "sources" / "argentina-extra.m3u"
 
 # Extra channels from other public playlists, validated like every other
 # source. La Nación + (LN+) stream taken from the public list at
@@ -53,6 +55,7 @@ SOURCE_RANK = {
     "iptv-org": 3,
     "tigre": 2,
     "tigre-backup": 1,
+    "extra-backup": 1,
     "m3u.cl": 0,
     "extra": 4,
 }
@@ -96,6 +99,13 @@ GROUP_MAP = {
     "canales de aire": "General",
     "canales regionales y locales": "General",
     "otros canales": "General",
+    # Canonical Spanish group names
+    "entretenimiento": "Entretenimiento",
+    "cine": "Cine",
+    "infantil": "Infantil",
+    "cultura": "Cultura",
+    "estilo de vida": "Estilo de vida",
+    "aire libre": "Aire libre",
 }
 
 GROUP_ORDER = [
@@ -136,9 +146,15 @@ def clean_name(name: str) -> str:
     return re.sub(r"\s+", " ", s).strip(" -")
 
 
+NAME_ALIASES = {
+    "ln": "la nacion",
+}
+
+
 def name_key(name: str) -> str:
     s = strip_accents(clean_name(name)).lower()
     s = re.sub(r"[^a-z0-9]+", " ", s).strip()
+    s = re.sub(r"\b(argentina)(hd|sd|fhd|uhd|4k)\b", r"\1 \2", s)
     while True:
         new = re.sub(
             r"\s+(sd|hd|full hd|fhd|uhd|4k|latin|ar|argentina|tv)$", "", s
@@ -146,7 +162,7 @@ def name_key(name: str) -> str:
         if new == s:
             break
         s = new
-    return s
+    return NAME_ALIASES.get(s, s)
 
 
 def map_group(group: str) -> str:
@@ -313,6 +329,22 @@ def canonical_url(url: str) -> str:
     return re.sub(r"\?PlaylistM3UCL$", "", url)
 
 
+def stream_key(url: str) -> str:
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower()
+    if host.endswith("bufaloweb.com"):
+        m = re.match(
+            r"^/(bufalo\d+)/(?:tracks-[^/]+/mono\.ts\.m3u8|index\.m3u8)$",
+            parsed.path,
+        )
+        if m:
+            return f"bufaloweb:{m.group(1)}"
+    m = re.search(r"(/[^?]*smil:[^/?]+/playlist\.m3u8)", parsed.path, re.I)
+    if m:
+        return f"smil:{m.group(1).lower()}"
+    return canonical_url(url)
+
+
 def resolution(entry: dict) -> int:
     m = re.search(r"\((\d{3,4})[pi]\)", entry.get("raw_name", ""))
     return int(m.group(1)) if m else 0
@@ -357,7 +389,7 @@ def fetch_tigre_live() -> list[str]:
 def dedupe(entries: list[dict]) -> list[dict]:
     by_url: dict[str, list[dict]] = {}
     for entry in entries:
-        by_url.setdefault(canonical_url(entry["url"]), []).append(entry)
+        by_url.setdefault(stream_key(entry["url"]), []).append(entry)
     unique_urls = [pick_best(group) for group in by_url.values()]
 
     by_name: dict[str, list[dict]] = {}
@@ -423,6 +455,11 @@ def main() -> int:
     if TIGRE_BACKUP.exists():
         entries = parse_m3u(TIGRE_BACKUP.read_text(encoding="utf-8-sig"), "tigre-backup")
         print(f"loaded tigre-backup: {len(entries)} entries")
+        parsed += entries
+
+    if EXTRA_BACKUP.exists():
+        entries = parse_m3u(EXTRA_BACKUP.read_text(encoding="utf-8-sig"), "extra-backup")
+        print(f"loaded extra-backup: {len(entries)} entries")
         parsed += entries
 
     for block in EXTRA_BLOCKS:
