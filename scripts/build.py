@@ -107,6 +107,7 @@ DEFAULT_UA = (
     "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
 )
+VLC_UA = "VLC/3.0.24 LibVLC/3.0.24"
 
 GROUP_MAP = {
     "general": "General",
@@ -303,11 +304,17 @@ def curl_header_args(entry: dict) -> list[str]:
 
 
 def probe_http(
-    entry: dict, timeout: int = 10, use_custom_headers: bool = True
+    entry: dict,
+    timeout: int = 10,
+    use_custom_headers: bool = True,
+    user_agent: str | None = None,
 ) -> tuple[bool, str]:
-    header_args = (
-        curl_header_args(entry) if use_custom_headers else ["-A", DEFAULT_UA]
-    )
+    if user_agent is not None:
+        header_args = ["-A", user_agent]
+    elif use_custom_headers:
+        header_args = curl_header_args(entry)
+    else:
+        header_args = ["-A", DEFAULT_UA]
     cmd = [
         "curl", "-sSL", "--compressed", "--max-time", str(timeout), "--connect-timeout", "6",
         "--max-filesize", "131072", "-i",
@@ -614,6 +621,45 @@ def strip_unneeded_headers(entries: list[dict], timeout: int = 10) -> int:
     return stripped
 
 
+def ensure_vlc_user_agent(
+    entries: list[dict], timeout: int = 10, workers: int = 16
+) -> int:
+    """Add #EXTVLCOPT:http-user-agent only when a CDN rejects VLC's User-Agent.
+
+    Some CDNs (e.g. edge-access.net, sensa.com.ar) return HTTP 401/403/503 to
+    VLC/3.x while serving 200 to browser/SmartTV User-Agents. Keeping this opt
+    only on rejected streams preserves plain #EXTINF -> URL pairs everywhere else
+    for strict players like SS IPTV on LG webOS.
+    """
+    candidates = [
+        e for e in entries
+        if not any(o.lower().startswith("http-user-agent=") for o in e.get("opts", []))
+    ]
+    by_host: dict[str, list[dict]] = {}
+    for entry in candidates:
+        host = (urlparse(entry["url"]).hostname or "").lower()
+        by_host.setdefault(host, []).append(entry)
+
+    def check_batch(batch: list[dict]) -> int:
+        count = 0
+        for item in batch:
+            ok_vlc, _ = probe_http(item, timeout, user_agent=VLC_UA)
+            if ok_vlc:
+                continue
+            ok_default, _ = probe_http(item, timeout, user_agent=DEFAULT_UA)
+            if ok_default:
+                item.setdefault("opts", []).append(f"http-user-agent={DEFAULT_UA}")
+                count += 1
+        return count
+
+    added = 0
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = [pool.submit(check_batch, batch) for batch in by_host.values()]
+        for future in as_completed(futures):
+            added += future.result()
+    return added
+
+
 def render(entries: list[dict]) -> str:
     order = {name: idx for idx, name in enumerate(GROUP_ORDER)}
     entries.sort(
@@ -752,6 +798,10 @@ def main() -> int:
     stripped = strip_unneeded_headers(merged, args.http_timeout)
     if stripped:
         print(f"stripped unneeded custom headers from {stripped} channels")
+
+    ua_added = ensure_vlc_user_agent(merged, args.http_timeout, args.workers)
+    if ua_added:
+        print(f"added VLC http-user-agent override to {ua_added} channels")
 
     OUT.write_text(render(merged), encoding="utf-8")
     print(f"wrote {OUT}")
