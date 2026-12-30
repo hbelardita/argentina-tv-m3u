@@ -1,9 +1,16 @@
 # Argentina TV M3U
 
-Merged playlist of working Argentine TV channels from two public sources:
+Merged playlist of working Argentine TV channels from the public lists used by
+the Super TV app plus a public Argentine list:
 
 - [iptv-org Argentina](https://iptv-org.github.io/iptv/countries/ar.m3u)
+  (also the app's fallback `FALLBACK_M3U_URL`)
 - [m3u.cl Argentina](https://m3u.cl/lista/AR.m3u) (channels tagged `| AR` only)
+- [Xuper Tigre](https://raw.githubusercontent.com/compunilla/Tigre/refs/heads/main/lista.txt)
+  live list resolved via `lista.txt` (the app's primary Argentina source)
+- `sources/tigre-argentina.m3u` — snapshot of the app's bundled
+  `catalog-backup/tigre-argentina.m3u` (includes sports, movies/series, kids,
+  documentaries)
 
 The generated list contains only channels that passed two checks when built:
 
@@ -12,8 +19,13 @@ The generated list contains only channels that passed two checks when built:
    (this filters playlists whose variants or segments are dead/geo-blocked).
 
 Duplicates are merged by normalized URL and channel name. At the time of the
-last build the playlist had **174 channels** (121 General, plus News, Sports,
-Music, Kids, Movies, Religion, etc.).
+last build the playlist had **218 channels** (118 General, 23 Cine, 15 Deportes,
+11 Noticias, 10 Infantil, 9 Entretenimiento, 8 Música, 7 Documentales, etc.).
+
+The app's Magis provider (live TV catalog) is a dynamic, session-bound service
+and is not a public M3U list, so it is not part of this playlist. The static
+lists the app uses for Argentina (Xuper Tigre and the iptv-org fallback) are
+included.
 
 ## Load on your TV
 
@@ -57,8 +69,9 @@ script from an Argentine connection refreshes the working set.
 
 ## Files
 
-- `argentina.m3u` — generated playlist (174 channels at last build)
+- `argentina.m3u` — generated playlist (218 channels at last build)
 - `scripts/build.py` — fetch, validate, merge and write the playlist
+- `sources/tigre-argentina.m3u` — app bundled Tigre Argentina snapshot
 
 ## Notes
 

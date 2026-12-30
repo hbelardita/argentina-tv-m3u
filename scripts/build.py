@@ -33,6 +33,18 @@ SOURCES = {
     "m3u.cl": "https://m3u.cl/lista/AR.m3u",
 }
 
+# Xuper Tigre list used by the Super TV app: lista.txt points to one or more
+# M3U playlists (currently rata.m3u).
+TIGRE_INDEX_URL = "https://raw.githubusercontent.com/compunilla/Tigre/refs/heads/main/lista.txt"
+TIGRE_BACKUP = ROOT / "sources" / "tigre-argentina.m3u"
+
+SOURCE_RANK = {
+    "iptv-org": 3,
+    "tigre": 2,
+    "tigre-backup": 1,
+    "m3u.cl": 0,
+}
+
 DEFAULT_UA = (
     "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
@@ -60,6 +72,18 @@ GROUP_MAP = {
     "weather": "Clima",
     "family": "Familia",
     "undefined": "General",
+    # Spanish group names (Xuper Tigre list)
+    "deportes": "Deportes",
+    "noticias": "Noticias",
+    "cine y series": "Cine",
+    "series 24/7": "Series",
+    "infantiles": "Infantil",
+    "documentales": "Documentales",
+    "música": "Música",
+    "musica": "Música",
+    "canales de aire": "General",
+    "canales regionales y locales": "General",
+    "otros canales": "General",
 }
 
 GROUP_ORDER = [
@@ -87,6 +111,8 @@ def strip_accents(text: str) -> str:
 
 def clean_name(name: str) -> str:
     s = name.strip()
+    s = re.sub(r"^[✔✓•\-\s]+", "", s)
+    s = re.sub(r"^24/7\s*\|\s*", "", s)
     s = re.sub(r"\s*\|\s*[A-Z]{2}\s*$", "", s)
     s = s.replace("✪", " ")
     while True:
@@ -94,14 +120,20 @@ def clean_name(name: str) -> str:
         if new == s:
             break
         s = new
+    s = re.sub(r"\s+(HD|SD|FHD|UHD|4K|OP)$", "", s, flags=re.I)
     return re.sub(r"\s+", " ", s).strip(" -")
 
 
 def name_key(name: str) -> str:
     s = strip_accents(clean_name(name)).lower()
     s = re.sub(r"[^a-z0-9]+", " ", s).strip()
-    s = re.sub(r"\s+(sd|hd|full hd|fhd|uhd)$", "", s)
-    s = re.sub(r"\s+(tv|argentina)$", "", s)
+    while True:
+        new = re.sub(
+            r"\s+(sd|hd|full hd|fhd|uhd|4k|latin|ar|argentina|tv)$", "", s
+        )
+        if new == s:
+            break
+        s = new
     return s
 
 
@@ -150,7 +182,7 @@ def parse_m3u(text: str, source: str) -> list[dict]:
             "attrs": attrs,
             "raw_name": raw_name,
             "name": clean_name(raw_name),
-            "group": map_group(attrs.get("group-title", "")) if source == "iptv-org" else "General",
+            "group": map_group(attrs.get("group-title", "")) if source != "m3u.cl" else "General",
             "url": url,
             "opts": opts,
         })
@@ -278,12 +310,36 @@ def pick_best(candidates: list[dict]) -> dict:
     return max(
         candidates,
         key=lambda e: (
-            e["source"] == "iptv-org",
+            SOURCE_RANK.get(e["source"], 0),
             e["url"].startswith("https://"),
             resolution(e),
             -len(e.get("opts", [])),
         ),
     )
+
+
+def fetch_tigre_live() -> list[str]:
+    """Resolve Xuper Tigre lista.txt (a list of M3U URLs) into M3U texts."""
+    try:
+        index_text = fetch(TIGRE_INDEX_URL)
+    except Exception as exc:
+        print(f"warning: could not fetch Xuper Tigre index: {exc}", file=sys.stderr)
+        return []
+    urls = [
+        line.strip()
+        for line in index_text.splitlines()
+        if line.strip().startswith(("http://", "https://"))
+    ]
+    texts = []
+    for url in urls:
+        try:
+            text = fetch(url)
+        except Exception as exc:
+            print(f"warning: could not fetch Xuper Tigre playlist {url}: {exc}", file=sys.stderr)
+            continue
+        if "#EXTINF" in text:
+            texts.append(text)
+    return texts
 
 
 def dedupe(entries: list[dict]) -> list[dict]:
@@ -343,6 +399,18 @@ def main() -> int:
         text = fetch(url)
         entries = parse_m3u(text, source)
         print(f"fetched {source}: {len(entries)} entries")
+        parsed += entries
+
+    tigre_entries = 0
+    for text in fetch_tigre_live():
+        entries = parse_m3u(text, "tigre")
+        tigre_entries += len(entries)
+        parsed += entries
+    print(f"fetched tigre (live): {tigre_entries} entries")
+
+    if TIGRE_BACKUP.exists():
+        entries = parse_m3u(TIGRE_BACKUP.read_text(encoding="utf-8-sig"), "tigre-backup")
+        print(f"loaded tigre-backup: {len(entries)} entries")
         parsed += entries
 
     http_ok = []
