@@ -85,8 +85,6 @@ https://online.coopmorteros.coop/canal50/vivo.m3u8
 https://tuvideoonline.com.ar:3184/live/ideasdelcielo2live.m3u8?PlaylistM3UCL
 #EXTINF:-1 tvg-id="Canal6Posadas.ar@SD" tvg-name="Canal 6 Posadas" tvg-logo="https://i.imgur.com/OamBiS5.png" group-title="General",Canal 6 Posadas
 https://iptv.ixfo.com.ar:30443/live/c6digital/playlist.m3u8
-#EXTINF:-1 tvg-name="Canal 7 Catamarca" tvg-logo="http://catamarcartv.com/wp-content/uploads/2013/11/Logo-canal-Nosotros.png" group-title="General",Canal 7 Catamarca
-https://stream.arcast.com.ar/canal7catamarca/ngrp:canal7catamarca_all/playlist.m3u8?DVR
 #EXTINF:-1 tvg-id="Canal7Jujuy.ar@SD" tvg-name="Canal 7 Jujuy" tvg-logo="https://i.imgur.com/K0jk8p4.png" group-title="General",Canal 7 Jujuy
 https://stream.arcast.live/canal7jujuy/ngrp:canal7jujuy_all/playlist.m3u8
 #EXTINF:-1 tvg-id="Canal7Neuquen.ar@SD" tvg-name="Canal 7 Neuquen" tvg-logo="https://i.ibb.co/BrvQsWm/C7neuquenlogo2023.png" group-title="General",Canal 7 Neuquen
@@ -151,7 +149,7 @@ https://stmv1.voxtvhd.com.br/palomartv/palomartv/playlist.m3u8?PlaylistM3UCL
 #EXTINF:-1 tvg-id="ElTrece.ar@SD" tvg-name="El Trece" tvg-logo="https://i.imgur.com/TrgBAdA.png" group-title="General" http-referrer="https://vodgc.net",El Trece
 #EXTVLCOPT:http-referrer=https://vodgc.net
 https://livetrx01.vodgc.net/eltrecetv/index.m3u8
-#EXTINF:-1 tvg-id="ELTrece.ar" tvg-name="El Trece Internacional" tvg-logo="https://archive.org/download/LatGoABCDE/29-Trece.png" group-title="General",El Trece Internacional
+#EXTINF:-1 tvg-id="ElTreceInternacionalLatinAmerica.ar@SD" tvg-name="El Trece Internacional" tvg-logo="https://archive.org/download/LatGoABCDE/29-Trece.png" group-title="General",El Trece Internacional
 https://primexclusive.day:443/1444576/5450985/26481
 #EXTINF:-1 tvg-id="ElTresTV.ar@SD" tvg-name="El Tres TV" group-title="General",El Tres TV
 https://cdn5x.sensa.com.ar/output/ARR2/C3RH/playlist.m3u8
@@ -210,8 +208,6 @@ https://joy.nx-pc.edge-apps.net/hls/8hdof-e4mmh-nbj00-biga5.m3u8
 https://canalsantaferts.argtelemax.workers.dev
 #EXTINF:-1 tvg-id="1804" tvg-name="Santiago y Clopa" tvg-logo="https://cdn.m3u.cl/logo/1804_Santiago_y_Clopa.png" group-title="General",Santiago y Clopa
 https://panel.host-live.com:19360/8140/8140.m3u8?PlaylistM3UCL
-#EXTINF:-1 tvg-id="218" tvg-name="Señal Urbana" tvg-logo="https://cdn.m3u.cl/logo/218_Senal_Urbana.png" group-title="General",Señal Urbana
-https://vtm2.msinteractiva.com/urbanamas/urbanamas/playlist.m3u8?PlaylistM3UCL
 #EXTINF:-1 tvg-id="SenillosaTV.ar@SD" tvg-name="Senillosa TV" tvg-logo="https://yt3.ggpht.com/ytc/AKedOLTrvk7gv0uCQ8QdGREqv6Rtzm4F6UMetdxKub6D=s400-c-k-c0x00ffffff-no-rj" group-title="General",Senillosa TV
 https://player.videohost.click/senillosatv/senillosatv/playlist.m3u8
 #EXTINF:-1 tvg-id="SicardiTV.ar@SD" tvg-name="Sicardi TV" tvg-logo="https://i.imgur.com/W2EUIL2.png" group-title="General",Sicardi TV
@@ -228,6 +224,8 @@ https://stream.t5satelital.blog/hls/t5satelitalweb.m3u8
 http://45.171.64.30:6060/play/a014/index.m3u8
 #EXTINF:-1 tvg-id="TELE6.bo@SD" tvg-name="TELE 6" tvg-logo="https://i.imgur.com/p7tt72X.png" group-title="General",TELE 6
 https://183.giatvcdn.com/ssh101/ssh101/tele6/playlist.m3u8
+#EXTINF:-1 tvg-id="1800" tvg-name="Tele Posadas" tvg-logo="https://cdn.m3u.cl/logo/1800_Tele_Posadas_HD.png" group-title="General",Tele Posadas
+https://iptv.ixfo.com.ar:30443/live/TelePosadasTv/playlist.m3u8?PlaylistM3UCL
 #EXTINF:-1 tvg-id="290" tvg-name="Telecreativa" tvg-logo="https://cdn.m3u.cl/logo/290_Telecreativa.png" group-title="General",Telecreativa
 https://panel.host-live.com:19360/8012/8012.m3u8?PlaylistM3UCL
 #EXTINF:-1 tvg-id="Telefe.ar@SD" tvg-name="Telefe" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/c/cc/Telefe_%28nuevo_logo%29.png/960px-Telefe_%28nuevo_logo%29.png" group-title="General",Telefe
@@ -363,10 +361,8 @@ https://joy.nx-pc.edge-apps.net/hls/nhpm-b5ank-dc0f8-23dl8.m3u8
 #EXTINF:-1 tvg-id="GolfChannel.ar@SD" tvg-name="Golf Channel" group-title="Deportes",Golf Channel
 #EXTVLCOPT:http-user-agent=Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36
 https://joy.nx-pc.edge-apps.net/hls/3ng17-nl903-o8epk-9kaij.m3u8
-#EXTINF:-1 tvg-id="TNTSPOR" tvg-name="TNT Sports" tvg-logo="https://i.ibb.co/LS0RJrh/tnt-sports-ar.png" group-title="Deportes",TNT Sports
+#EXTINF:-1 tvg-id="TNT SPORTS PREMIUM.ar" tvg-name="TNT Sports Premium" tvg-logo="https://i.ibb.co/LS0RJrh/tnt-sports-ar.png" group-title="Deportes",TNT Sports Premium
 https://primexclusive.day:443/1444576/5450985/17170
-#EXTINF:-1 tvg-id="TNTSportsPremium.cl@ArgentinaHD" tvg-name="TNT Sports Premium ArgentinaHD" tvg-logo="https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/TNT_Sports_Premium_%28Argentina%29.png/960px-TNT_Sports_Premium_%28Argentina%29.png?utm_source=es.wikipedia.org&utm_campaign=index&utm_content=thumbnail" group-title="Deportes",TNT Sports Premium ArgentinaHD
-http://181.78.79.131:8000/play/a0q9
 #EXTINF:-1 tvg-id="TyCSports.ar@SD" tvg-name="TyC Sports" group-title="Deportes",TyC Sports
 http://181.232.188.21:8282/play/a05h/index.m3u8
 #EXTINF:-1 tvg-id="TYCINUH" tvg-name="TyC Sports Internacional" tvg-logo="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQCOlEwKbzKhfditqSS_Y0cwJzGzNyCzZKydypjAlmMuekXiLSXno-HTE83SAbh7o0LDg" group-title="Deportes",TyC Sports Internacional
@@ -400,8 +396,12 @@ https://joy.nx-pc.edge-apps.net/hls/3dn0g-j9clp-hngk7-ki23g.m3u8
 https://g1.mc-hor.transport.edge-access.net/a12/ngrp:canal10mdq-100044_all/Playlist.m3u8?sense=true
 #EXTINF:-1 tvg-id="Canal9Link.ar@SD" tvg-name="Canal 9 Link" tvg-logo="https://audios.radiosnet.com.ar/imgwikidat/img_cuerpo/canal+9+buenos+aires9.jpg" group-title="Entretenimiento",Canal 9 Link
 https://617c5175c970b.streamlock.net:4444/9linklivert/smil:9linkmultibr.smil/playlist.m3u8
+#EXTINF:-1 tvg-id="CanalPulpoTV.ar@SD" tvg-name="Canal Pulpo TV" tvg-logo="https://new.opencaster.com/uploads/logos/logo_306_1756336707.png" group-title="Entretenimiento",Canal Pulpo TV
+https://vs20.live.opencaster.com/canalpulpotv_bdeee6e2/index.m3u8
 #EXTINF:-1 tvg-id="CarasTV.ar@SD" tvg-name="Caras TV" tvg-logo="https://i.imgur.com/7dl4yQY.jpeg" group-title="Entretenimiento",Caras TV
 https://unlimited1-us.dps.live/carastv/carastv.smil/playlist.m3u8
+#EXTINF:-1 tvg-id="CiudadMagazine.ar@SD" tvg-name="Ciudad Magazine" group-title="Entretenimiento",Ciudad Magazine
+https://live-01-07-ciudad.vodgc.net/live-01-07-ciudad.vodgc.net/index.m3u8
 #EXTINF:-1 tvg-id="HolaTVLatinAmerica.us@Panregional" tvg-name="Hola! TV Latin America" tvg-logo="https://i.imgur.com/i0Qexxd.png" group-title="Entretenimiento",Hola! TV Latin America
 https://streaming.onnethn.com/HOLA_TV/playlist.m3u8
 #EXTINF:-1 tvg-id="LifetimeLatinAmerica.us@Panregional" tvg-name="Lifetime Latin America" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/Logo_Lifetime_2020.svg/960px-Logo_Lifetime_2020.svg.png" group-title="Entretenimiento",Lifetime Latin America
@@ -427,8 +427,8 @@ https://joy.nx-pc.edge-apps.net/hls/m6l52-i7flc-5bii9-70gkm.m3u8
 http://179.1.199.50:9000/play/a06j/index.m3u8
 #EXTINF:-1 tvg-name="Cinemax" tvg-logo="https://i.ibb.co/QjX0fqW/cienmax1.png" group-title="Cine",Cinemax
 http://179.1.199.50:9000/play/a01q/index.m3u8
-#EXTINF:-1 tvg-id="CosmosTv.ar@HD" tvg-name="Cosmos Tv" tvg-logo="https://i0.wp.com/fmcosmos.com/wp-content/uploads/2021/11/COSMOS-TV.png" group-title="Cine",Cosmos Tv
-https://tv.mediacp.eu:19360/cosmos/cosmos.m3u8
+#EXTINF:-1 tvg-id="CosmosTv.ar@SD" tvg-name="Cosmos Tv" tvg-logo="https://i0.wp.com/fmcosmos.com/wp-content/uploads/2021/11/COSMOS-TV.png" group-title="Cine",Cosmos Tv
+https://canaletaplus.com:3922/live/cosmoslive.m3u8
 #EXTINF:-1 tvg-id="EuropaEuropa.ar@SD" tvg-name="Europa Europa" group-title="Cine",Europa Europa
 #EXTVLCOPT:http-user-agent=Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36
 https://joy.nx-pc.edge-apps.net/hls/caon2-ko5ei-l3gpc-e772c.m3u8
@@ -508,11 +508,11 @@ http://152.231.29.139:8000/play/a0hf/index.m3u8
 #EXTINF:-1 tvg-id="StarChannel.ar@SD" tvg-name="Star Channel" group-title="Series",Star Channel
 #EXTVLCOPT:http-user-agent=Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36
 https://joy.nx-pc.edge-apps.net/hls/4o7n1-6ig88-demj0-46pkf.m3u8
-#EXTINF:-1 tvg-id="Syfy.ar" tvg-name="SyFy" tvg-logo="https://i.ibb.co/QccY2pW/syfy.png" group-title="Series",SyFy
-https://primexclusive.day:443/1444576/5450985/13939
 #EXTINF:-1 tvg-id="TNTNovelas.ar@SD" tvg-name="TNT Novelas" group-title="Series",TNT Novelas
 #EXTVLCOPT:http-user-agent=Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36
 https://joy.nx-pc.edge-apps.net/hls/dk7p1-42odm-8n3cb-cnc2l.m3u8
+#EXTINF:-1 tvg-id="UniversalTV.ar@SD" tvg-name="Universal TV" group-title="Series",Universal TV
+http://45.5.117.57:8999/play/a044/index.m3u8
 #EXTINF:-1 tvg-id="WarnerChannel.ar@SD" tvg-name="Warner Channel" group-title="Series",Warner Channel
 #EXTVLCOPT:http-user-agent=Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36
 https://joy.nx-pc.edge-apps.net/hls/f068d-i2ab-je8pf-3k75a.m3u8
@@ -586,6 +586,8 @@ http://179.1.199.50:9000/play/a00s/index.m3u8
 http://179.1.199.50:9000/play/a00h/index.m3u8
 #EXTINF:-1 tvg-name="Discovery Theater" group-title="Documentales",Discovery Theater
 http://179.1.199.50:9000/play/a04e/index.m3u8
+#EXTINF:-1 tvg-id="DiscoveryTurbo.ar@SD" tvg-name="Discovery Turbo" group-title="Documentales",Discovery Turbo
+http://45.5.117.57:8999/play/a03w/index.m3u8
 #EXTINF:-1 tvg-id="History2.ar@SD" tvg-name="History 2" group-title="Documentales",History 2
 http://138.121.15.230:9002/HISTORY-2/index.m3u8
 #EXTINF:-1 tvg-name="History Channel" group-title="Documentales",History Channel
