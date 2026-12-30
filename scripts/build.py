@@ -1,0 +1,388 @@
+#!/usr/bin/env python3
+"""Build a merged, working-channels-only Argentine IPTV playlist.
+
+Sources:
+  - https://iptv-org.github.io/iptv/countries/ar.m3u
+  - https://m3u.cl/lista/AR.m3u (channels tagged "| AR" only)
+
+Every stream is checked in two stages:
+  1. HTTP: the playlist/stream URL must answer 2xx and return valid HLS or media.
+  2. ffprobe: the stream must actually open and expose at least one stream
+     (this catches playlists whose variants/segments are dead or geo-blocked).
+
+Duplicates are removed by normalized URL and by normalized channel name.
+The result is written to ../argentina.m3u.
+
+Requirements: python3, curl, ffprobe (ffmpeg).
+"""
+
+import argparse
+import re
+import subprocess
+import sys
+import unicodedata
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "argentina.m3u"
+
+SOURCES = {
+    "iptv-org": "https://iptv-org.github.io/iptv/countries/ar.m3u",
+    "m3u.cl": "https://m3u.cl/lista/AR.m3u",
+}
+
+DEFAULT_UA = (
+    "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+)
+
+GROUP_MAP = {
+    "general": "General",
+    "news": "Noticias",
+    "sports": "Deportes",
+    "music": "Música",
+    "entertainment": "Entretenimiento",
+    "movies": "Cine",
+    "series": "Series",
+    "animation": "Infantil",
+    "kids": "Infantil",
+    "religious": "Religión",
+    "culture": "Cultura",
+    "documentary": "Documentales",
+    "lifestyle": "Estilo de vida",
+    "education": "Educación",
+    "cooking": "Cocina",
+    "comedy": "Comedia",
+    "classic": "Clásicos",
+    "outdoor": "Aire libre",
+    "weather": "Clima",
+    "family": "Familia",
+    "undefined": "General",
+}
+
+GROUP_ORDER = [
+    "General", "Noticias", "Deportes", "Música", "Entretenimiento", "Cine",
+    "Series", "Infantil", "Religión", "Cultura", "Documentales", "Cocina",
+    "Comedia", "Clásicos", "Estilo de vida", "Educación", "Aire libre",
+    "Clima", "Familia", "Radio",
+]
+
+ATTR_RE = re.compile(r'([a-zA-Z0-9_-]+)="([^"]*)"')
+
+
+def fetch(url: str) -> str:
+    req = urllib.request.Request(url, headers={"User-Agent": DEFAULT_UA})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return resp.read().decode("utf-8-sig", "replace")
+
+
+def strip_accents(text: str) -> str:
+    return "".join(
+        c for c in unicodedata.normalize("NFD", text)
+        if unicodedata.category(c) != "Mn"
+    )
+
+
+def clean_name(name: str) -> str:
+    s = name.strip()
+    s = re.sub(r"\s*\|\s*[A-Z]{2}\s*$", "", s)
+    s = s.replace("✪", " ")
+    while True:
+        new = re.sub(r"\s*(\([^)]*\)|\[[^\]]*\])\s*$", "", s)
+        if new == s:
+            break
+        s = new
+    return re.sub(r"\s+", " ", s).strip(" -")
+
+
+def name_key(name: str) -> str:
+    s = strip_accents(clean_name(name)).lower()
+    s = re.sub(r"[^a-z0-9]+", " ", s).strip()
+    s = re.sub(r"\s+(sd|hd|full hd|fhd|uhd)$", "", s)
+    s = re.sub(r"\s+(tv|argentina)$", "", s)
+    return s
+
+
+def map_group(group: str) -> str:
+    for part in (group or "").split(";"):
+        mapped = GROUP_MAP.get(part.strip().lower())
+        if mapped:
+            return mapped
+    return "General"
+
+
+def parse_m3u(text: str, source: str) -> list[dict]:
+    lines = [line.rstrip("\r") for line in text.splitlines()]
+    entries = []
+    i = 0
+    while i < len(lines):
+        line = lines[i].strip()
+        if not line.startswith("#EXTINF"):
+            i += 1
+            continue
+        attrs = dict(ATTR_RE.findall(line))
+        raw_name = line.rsplit(",", 1)[-1].strip() if "," in line else ""
+        opts = []
+        i += 1
+        while i < len(lines):
+            current = lines[i].strip()
+            if not current:
+                i += 1
+                continue
+            if current.startswith("#EXTVLCOPT:"):
+                opts.append(current.split(":", 1)[1])
+                i += 1
+                continue
+            if current.startswith("#"):
+                i += 1
+                continue
+            url = current
+            i += 1
+            break
+        else:
+            continue
+        if source == "m3u.cl" and not re.search(r"\|\s*AR\s*$", raw_name):
+            continue
+        entries.append({
+            "source": source,
+            "attrs": attrs,
+            "raw_name": raw_name,
+            "name": clean_name(raw_name),
+            "group": map_group(attrs.get("group-title", "")) if source == "iptv-org" else "General",
+            "url": url,
+            "opts": opts,
+        })
+    return entries
+
+
+def collect_headers(entry: dict) -> dict:
+    headers = {}
+    for opt in entry.get("opts", []):
+        if "=" not in opt:
+            continue
+        key, value = opt.split("=", 1)
+        kl = key.lower()
+        if kl == "http-user-agent":
+            headers["User-Agent"] = value
+        elif kl == "http-referrer":
+            headers["Referer"] = value
+        elif kl == "http-header" and ":" in value:
+            hk, hv = value.split(":", 1)
+            headers[hk.strip()] = hv.strip()
+    attrs = entry.get("attrs", {})
+    if attrs.get("http-user-agent"):
+        headers.setdefault("User-Agent", attrs["http-user-agent"])
+    if attrs.get("http-referrer"):
+        headers.setdefault("Referer", attrs["http-referrer"])
+    headers.setdefault("User-Agent", DEFAULT_UA)
+    return headers
+
+
+def curl_header_args(entry: dict) -> list[str]:
+    headers = collect_headers(entry)
+    args = ["-A", headers["User-Agent"]]
+    if "Referer" in headers:
+        args += ["-e", headers["Referer"]]
+    for key, value in headers.items():
+        if key not in ("User-Agent", "Referer"):
+            args += ["-H", f"{key}: {value}"]
+    return args
+
+
+def probe_http(entry: dict, timeout: int = 10) -> tuple[bool, str]:
+    cmd = [
+        "curl", "-sSL", "--max-time", str(timeout), "--connect-timeout", "6",
+        "--max-filesize", "131072", "-i",
+    ] + curl_header_args(entry) + [entry["url"]]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, timeout=timeout + 5)
+    except subprocess.TimeoutExpired:
+        return False, "timeout"
+    raw = proc.stdout
+    if not raw:
+        return False, f"empty rc={proc.returncode}"
+    matches = list(re.finditer(rb"(?m)^HTTP/\S+\s+(\d{3})", raw))
+    if not matches:
+        return False, "no status line"
+    match = matches[-1]
+    status = int(match.group(1))
+    block = raw[match.start():]
+    sep = b"\r\n\r\n" if b"\r\n\r\n" in block else b"\n\n"
+    if sep not in block:
+        return False, f"no headers http={status}"
+    head, body = block.split(sep, 1)
+    if status < 200 or status >= 300:
+        return False, f"http {status}"
+    head_txt = head.decode("latin1", "ignore")
+    ct_match = re.search(r"(?im)^content-type:\s*(.+)$", head_txt)
+    ct = ct_match.group(1).strip().lower() if ct_match else ""
+    body = body.lstrip(b"\xef\xbb\xbf \t\r\n")
+    if body.startswith(b"#EXTM3U") or b"#EXT-X-" in body[:4096]:
+        if (
+            b"#EXT-X-STREAM-INF" in body[:16384]
+            or b"#EXTINF" in body[:16384]
+            or b"#EXT-X-TARGETDURATION" in body[:16384]
+        ):
+            return True, f"hls {ct}"
+        return False, f"hls-invalid {ct}"
+    if "html" in ct or body[:200].lower().startswith((b"<!doctype", b"<html")):
+        return False, f"html {ct}"
+    if "video/" in ct or "mpegts" in ct or "octet-stream" in ct or len(body) > 1024:
+        return True, f"direct {ct}"
+    return False, f"unknown {ct} {body[:40]!r}"
+
+
+def ffprobe_args(entry: dict) -> list[str]:
+    headers = collect_headers(entry)
+    args = ["-user_agent", headers["User-Agent"]]
+    if "Referer" in headers:
+        args += ["-referer", headers["Referer"]]
+    extra = [f"{k}: {v}" for k, v in headers.items() if k not in ("User-Agent", "Referer")]
+    if extra:
+        args += ["-headers", "\r\n".join(extra) + "\r\n"]
+    return args
+
+
+def probe_ffprobe(entry: dict, timeout: int = 12) -> tuple[bool, bool, str]:
+    cmd = [
+        "ffprobe", "-v", "error", "-rw_timeout", str(timeout * 1000000),
+        "-show_entries", "stream=codec_type", "-of", "csv=p=0",
+    ] + ffprobe_args(entry) + [entry["url"]]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, timeout=timeout + 6)
+    except subprocess.TimeoutExpired:
+        return False, False, "timeout"
+    types = [
+        line.strip().lower()
+        for line in proc.stdout.decode("utf-8", "replace").splitlines()
+        if line.strip()
+    ]
+    if proc.returncode == 0 and types:
+        return True, ("video" in types), ",".join(types)
+    err = proc.stderr.decode("utf-8", "replace").strip().splitlines()
+    return False, False, (err[-1] if err else f"rc={proc.returncode}")
+
+
+def canonical_url(url: str) -> str:
+    return re.sub(r"\?PlaylistM3UCL$", "", url)
+
+
+def resolution(entry: dict) -> int:
+    m = re.search(r"\((\d{3,4})[pi]\)", entry.get("raw_name", ""))
+    return int(m.group(1)) if m else 0
+
+
+def pick_best(candidates: list[dict]) -> dict:
+    return max(
+        candidates,
+        key=lambda e: (
+            e["source"] == "iptv-org",
+            e["url"].startswith("https://"),
+            resolution(e),
+            -len(e.get("opts", [])),
+        ),
+    )
+
+
+def dedupe(entries: list[dict]) -> list[dict]:
+    by_url: dict[str, list[dict]] = {}
+    for entry in entries:
+        by_url.setdefault(canonical_url(entry["url"]), []).append(entry)
+    unique_urls = [pick_best(group) for group in by_url.values()]
+
+    by_name: dict[str, list[dict]] = {}
+    for entry in unique_urls:
+        by_name.setdefault(name_key(entry["name"]), []).append(entry)
+    return [pick_best(group) for group in by_name.values()]
+
+
+def attr_escape(value: str) -> str:
+    return str(value).replace('"', "'")
+
+
+def render(entries: list[dict]) -> str:
+    order = {name: idx for idx, name in enumerate(GROUP_ORDER)}
+    entries.sort(
+        key=lambda e: (
+            order.get(e["group"], len(order)),
+            strip_accents(e["name"]).lower(),
+        )
+    )
+    lines = ["#EXTM3U"]
+    for entry in entries:
+        attrs = dict(entry.get("attrs", {}))
+        attrs["tvg-name"] = entry["name"]
+        attrs["group-title"] = entry["group"]
+        ordered_keys = ["tvg-id", "tvg-name", "tvg-logo", "group-title"]
+        keys = [k for k in ordered_keys if attrs.get(k)]
+        keys += [
+            k for k in attrs
+            if k not in ordered_keys and k not in ("http-user-agent", "http-referrer")
+        ]
+        keys += [k for k in ("http-referrer", "http-user-agent") if attrs.get(k)]
+        attr_text = " ".join(f'{k}="{attr_escape(attrs[k])}"' for k in keys)
+        lines.append(f'#EXTINF:-1 {attr_text},{entry["name"]}')
+        for opt in entry.get("opts", []):
+            lines.append(f"#EXTVLCOPT:{opt}")
+        lines.append(entry["url"])
+    return "\n".join(lines) + "\n"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--workers", type=int, default=24)
+    parser.add_argument("--http-timeout", type=int, default=10)
+    parser.add_argument("--ffprobe-timeout", type=int, default=12)
+    parser.add_argument("--skip-ffprobe", action="store_true")
+    args = parser.parse_args()
+
+    parsed = []
+    for source, url in SOURCES.items():
+        text = fetch(url)
+        entries = parse_m3u(text, source)
+        print(f"fetched {source}: {len(entries)} entries")
+        parsed += entries
+
+    http_ok = []
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        futures = {pool.submit(probe_http, e, args.http_timeout): e for e in parsed}
+        for future in as_completed(futures):
+            entry = futures[future]
+            try:
+                ok, _ = future.result()
+            except Exception:
+                ok = False
+            if ok:
+                http_ok.append(entry)
+    print(f"http check: {len(http_ok)}/{len(parsed)} playable candidates")
+
+    final = http_ok
+    if not args.skip_ffprobe:
+        working = []
+        with ThreadPoolExecutor(max_workers=args.workers) as pool:
+            futures = {pool.submit(probe_ffprobe, e, args.ffprobe_timeout): e for e in http_ok}
+            for future in as_completed(futures):
+                entry = futures[future]
+                try:
+                    ok, has_video, _ = future.result()
+                except Exception:
+                    ok, has_video = False, False
+                if ok:
+                    if not has_video:
+                        entry["group"] = "Radio"
+                    working.append(entry)
+        final = working
+        print(f"ffprobe check: {len(final)}/{len(http_ok)} actually streaming")
+
+    merged = dedupe(final)
+    print(f"merged: {len(merged)} unique channels")
+
+    OUT.write_text(render(merged), encoding="utf-8")
+    print(f"wrote {OUT}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
