@@ -74,6 +74,20 @@ https://primexclusive.day:443/1444576/5450985/16274
     """#EXTINF:-1 tvg-id="Syfy.ar" tvg-name="SyFy" tvg-logo="https://i.ibb.co/QccY2pW/syfy.png" group-title="Series",SyFy
 https://primexclusive.day:443/1444576/5450985/13939
 """,
+    # Free-TV/IPTV Argentina list (also used by LuaTV); +Perfil verified 2026-12-30.
+    """#EXTINF:-1 tvg-id="MasPerfil.ar" tvg-name="+Perfil" tvg-logo="https://i.imgur.com/3wZdPwN.png" group-title="Noticias",+Perfil
+https://unlimited1-us.dps.live/perfiltv/perfiltv.smil/perfiltv/livestream2/chunks.m3u8
+""",
+    # Misiones province channels from official broadcaster players (verified 2026-12-30).
+    """#EXTINF:-1 tvg-id="DoceMisiones.ar" tvg-name="Canal 12 Misiones" tvg-logo="https://i.imgur.com/agVTEeO.png" group-title="General",Canal 12 Misiones
+https://g3.mc-hor.transport.edge-access.net/a14/ngrp:c12_live01-100129_all/Playlist.m3u8?sense=true
+""",
+    """#EXTINF:-1 tvg-name="Canal 9 Norte Misionero" tvg-logo="https://nortemisionero.com.ar/wp-content/uploads/2022/06/logonorte200.png" group-title="General",Canal 9 Norte Misionero
+https://panel.host-live.com:443/hls/8076/8076.m3u8
+""",
+    """#EXTINF:-1 tvg-name="CVI Canal 5 Iguazú" tvg-logo="https://cvinoticias.com/wp-content/uploads/2022/11/cropped-cropped-logo-cvi-blanco-solo-1-192x192.png" group-title="General",CVI Canal 5 Iguazú
+https://panel.host-live.com:443/hls/8078/8078.m3u8
+""",
 ]
 
 SOURCE_RANK = {
@@ -158,7 +172,8 @@ def strip_accents(text: str) -> str:
 
 def clean_name(name: str) -> str:
     s = name.strip()
-    s = re.sub(r"^[✔✓•\-\s]+", "", s)
+    s = re.sub(r"^[^\w+(]+", "", s)
+    s = re.sub(r"^P3\s*-\s*", "", s, flags=re.I)
     s = re.sub(r"^24/7\s*\|\s*", "", s)
     s = re.sub(r"\s*\|\s*[A-Z]{2}\s*$", "", s)
     s = s.replace("✪", " ")
@@ -173,6 +188,8 @@ def clean_name(name: str) -> str:
 
 NAME_ALIASES = {
     "ln": "la nacion",
+    # P3 backup ESPN feed duplicates the main ESPN channel.
+    "espn lat": "espn",
 }
 
 
