@@ -66,6 +66,17 @@ https://cdn.jsdelivr.net/gh/hbelardita/argentina-tv-m3u@main/argentina.m3u
 In Super TV: **Settings → Addons and sources → Add custom M3U list**, enter a
 name and one of the URLs above.
 
+In `mpv`, pass a browser `User-Agent` because `mpv` ignores per-entry
+`#EXTVLCOPT` lines and CDNs such as `edge-access.net`, `joy.nx-pc.edge-apps.net`,
+and `sensa.com.ar` reject `libmpv`:
+
+```bash
+mpv --user-agent="Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36" argentina.m3u
+```
+
+To make this permanent in `mpv`, add the same `user-agent="..."` line to
+`~/.config/mpv/mpv.conf`.
+
 ## Refresh the list
 
 Streams change and die over time. To rebuild locally:
