@@ -4,6 +4,8 @@
 Sources:
   - https://iptv-org.github.io/iptv/countries/ar.m3u
   - https://m3u.cl/lista/AR.m3u (channels tagged "| AR" only)
+  - Xuper Tigre live list and bundled snapshot (sources/tigre-argentina.m3u)
+  - Extra validated entries (commented in EXTRA_BLOCKS)
 
 Every stream is checked in two stages:
   1. HTTP: the playlist/stream URL must answer 2xx and return valid HLS or media.
@@ -38,11 +40,21 @@ SOURCES = {
 TIGRE_INDEX_URL = "https://raw.githubusercontent.com/compunilla/Tigre/refs/heads/main/lista.txt"
 TIGRE_BACKUP = ROOT / "sources" / "tigre-argentina.m3u"
 
+# Extra channels from other public playlists, validated like every other
+# source. La Nación + (LN+) stream taken from the public list at
+# https://github.com/cocojhalex/streamchannels (verified working 2026-12-30).
+EXTRA_BLOCKS = [
+    """#EXTINF:-1 tvg-id="LaNacionPlus.ar" tvg-name="La Nación +" tvg-logo="https://i.imgur.com/vJYzGt1.png" group-title="Noticias",La Nación +
+https://primexclusive.day:443/1444576/5450985/13662
+""",
+]
+
 SOURCE_RANK = {
     "iptv-org": 3,
     "tigre": 2,
     "tigre-backup": 1,
     "m3u.cl": 0,
+    "extra": 4,
 }
 
 DEFAULT_UA = (
@@ -411,6 +423,11 @@ def main() -> int:
     if TIGRE_BACKUP.exists():
         entries = parse_m3u(TIGRE_BACKUP.read_text(encoding="utf-8-sig"), "tigre-backup")
         print(f"loaded tigre-backup: {len(entries)} entries")
+        parsed += entries
+
+    for block in EXTRA_BLOCKS:
+        entries = parse_m3u(block, "extra")
+        print(f"loaded extra: {len(entries)} entries")
         parsed += entries
 
     http_ok = []
