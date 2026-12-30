@@ -20,18 +20,24 @@ the Super TV app plus a public Argentine list:
   Directv Sports Plus, Canal 10 Córdoba, El Trece Internacional, RTN Neuquén
   and SyFy; plus `+Perfil` from the Argentina group of
   [Free-TV/IPTV](https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8)
-  (the curated list also used by LuaTV)
+  (the curated list also used by LuaTV); plus the 3 Misiones channels
+  (`Canal 12 Misiones`, `Canal 9 Norte Misionero`, `CVI Canal 5 Iguazú`) from
+  official broadcaster players
 
-The generated list contains only channels that passed two checks when built:
+The generated list contains only channels that passed three checks when built:
 
 1. HTTP: the URL answers 2xx and returns a valid HLS playlist or media stream.
 2. `ffprobe`: the stream actually opens and exposes at least one stream
    (this filters playlists whose variants or segments are dead/geo-blocked).
+3. HLS throughput: for HLS playlists, the latest media segment downloads with
+   HTTP 200/206 within its own segment duration (`<= 1.0x` real-time), filtering
+   throttled or stalling servers while skipping raw MPEG-TS streams.
 
 Duplicates are merged by normalized URL and channel name. At the time of the
-last build the playlist had **288 channels** (149 General, 33 Cine, 22 Deportes,
-18 Noticias, 14 Infantil, 11 Documentales, 11 Música, 11 Entretenimiento,
-10 Series, 5 Cultura, 2 Estilo de vida, 2 Aire libre).
+last build the playlist had **274 channels** (137 General, 31 Cine, 22 Deportes,
+17 Noticias, 11 Series, 10 Música, 10 Entretenimiento, 10 Infantil,
+9 Documentales, 5 Religión, 5 Cultura, 2 Estilo de vida, 2 Aire libre,
+1 Cocina, 1 Clásicos, 1 Educación).
 
 The app's Magis provider (live TV catalog) is a dynamic, session-bound service
 and is not a public M3U list, so it is not part of this playlist. The static
@@ -84,7 +90,7 @@ script from an Argentine connection refreshes the working set.
 
 ## Files
 
-- `argentina.m3u` — generated playlist (288 channels at last build)
+- `argentina.m3u` — generated playlist (274 channels at last build)
 - `scripts/build.py` — fetch, validate, merge and write the playlist
 - `sources/tigre-argentina.m3u` — app bundled Tigre Argentina snapshot
 - `sources/argentina-extra.m3u` — verified extra Argentine channels snapshot

@@ -12,6 +12,9 @@ Every stream is checked in two stages:
   1. HTTP: the playlist/stream URL must answer 2xx and return valid HLS or media.
   2. ffprobe: the stream must actually open and expose at least one stream
      (this catches playlists whose variants/segments are dead or geo-blocked).
+  3. HLS throughput: for HLS playlists, the latest media segment must return
+     HTTP 200/206 within its own segment duration (<= 1.0x real-time), filtering
+     throttled/stalling servers without touching raw MPEG-TS streams.
 
 Duplicates are removed by normalized URL and by normalized channel name.
 The result is written to ../argentina.m3u.
@@ -23,11 +26,12 @@ import argparse
 import re
 import subprocess
 import sys
+import time
 import unicodedata
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "argentina.m3u"
@@ -153,6 +157,11 @@ GROUP_ORDER = [
     "Comedia", "Clásicos", "Estilo de vida", "Educación", "Aire libre",
     "Clima", "Familia", "Radio",
 ]
+
+# Explicit overrides for channels misclassified by their highest-ranked upstream source.
+GROUP_OVERRIDES = {
+    "canal 13 jujuy": "General",
+}
 
 ATTR_RE = re.compile(r'([a-zA-Z0-9_-]+)="([^"]*)"')
 
@@ -372,6 +381,133 @@ def probe_ffprobe(entry: dict, timeout: int = 12) -> tuple[bool, bool, str]:
     return False, False, (err[-1] if err else f"rc={proc.returncode}")
 
 
+def fetch_playlist(entry: dict, url: str, timeout: int = 10) -> tuple[int, str, str]:
+    marker = b"\n__EFFECTIVE_URL__:"
+    cmd = [
+        "curl", "-sSL", "--compressed", "--max-time", str(timeout),
+        "--connect-timeout", "6", "--max-filesize", "262144",
+    ] + curl_header_args(entry) + [
+        "-w", "\n__EFFECTIVE_URL__:%{http_code} %{url_effective}",
+        url,
+    ]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, timeout=timeout + 4)
+    except subprocess.TimeoutExpired:
+        return 0, url, ""
+    out = proc.stdout
+    if marker not in out:
+        return 0, url, ""
+    body, tail = out.rsplit(marker, 1)
+    parts = tail.decode("utf-8", "replace").strip().split(" ", 1)
+    code = int(parts[0]) if parts[0].isdigit() else 0
+    eff = parts[1] if len(parts) > 1 else url
+    return code, eff, body.decode("utf-8", "replace")
+
+
+def parse_lowest_variant_url(pl_text: str, base_url: str) -> str | None:
+    lines = [line.strip() for line in pl_text.splitlines() if line.strip()]
+    variants = []
+    cur_bw = None
+    for line in lines:
+        if line.startswith("#EXT-X-STREAM-INF:"):
+            m = re.search(r"BANDWIDTH=(\d+)", line)
+            cur_bw = int(m.group(1)) if m else 10**12
+        elif line.startswith("#"):
+            continue
+        elif cur_bw is not None:
+            variants.append((cur_bw, urljoin(base_url, line)))
+            cur_bw = None
+    if not variants:
+        return None
+    variants.sort(key=lambda x: x[0])
+    return variants[0][1]
+
+
+def parse_latest_segment(pl_text: str) -> tuple[float, str] | None:
+    lines = [line.strip() for line in pl_text.splitlines() if line.strip()]
+    segs = []
+    cur_dur = None
+    for line in lines:
+        if line.startswith("#EXTINF:"):
+            m = re.match(r"#EXTINF:([0-9.]+)", line)
+            cur_dur = float(m.group(1)) if m else None
+        elif line.startswith("#"):
+            continue
+        elif cur_dur is not None:
+            segs.append((cur_dur, line))
+            cur_dur = None
+    return segs[-1] if segs else None
+
+
+def probe_hls_throughput(entry: dict, timeout: int = 12) -> tuple[bool, str]:
+    """Reject HLS streams whose latest media segment cannot download in <= 1.0x real-time."""
+    if not entry.get("_is_hls", True):
+        return True, "non-hls"
+    code, eff, text = fetch_playlist(entry, entry["url"], timeout=timeout)
+    if code < 200 or code >= 300:
+        return False, f"pl http {code}"
+    stripped = text.lstrip("\ufeff \t\r\n")
+    if not (stripped.startswith("#EXTM3U") or "#EXT-X-" in stripped[:4096]):
+        return True, "non-hls"
+    if "#EXT-X-STREAM-INF" in stripped:
+        variant_url = parse_lowest_variant_url(stripped, eff)
+        if not variant_url:
+            return False, "no variant"
+        code, eff, text = fetch_playlist(entry, variant_url, timeout=timeout)
+        if code < 200 or code >= 300:
+            return False, f"variant http {code}"
+        stripped = text.lstrip("\ufeff \t\r\n")
+    seg = parse_latest_segment(stripped)
+    if not seg:
+        return True, "no segments"
+    dur, seg_uri = seg
+    if dur <= 0:
+        return True, "invalid duration"
+    seg_url = urljoin(eff, seg_uri)
+    cap = max(2.0, min(float(timeout), dur * 1.25 + 1.0))
+    cmd = [
+        "curl", "-sSL", "-o", "/dev/null",
+        "--max-time", f"{cap:.2f}", "--connect-timeout", "5",
+    ] + curl_header_args(entry) + [
+        "-w", "%{http_code} %{time_total} %{size_download}",
+        seg_url,
+    ]
+    t0 = time.monotonic()
+    try:
+        proc = subprocess.run(cmd, capture_output=True, timeout=cap + 4)
+    except subprocess.TimeoutExpired:
+        return False, f"seg timeout dur={dur:.2f}s"
+    wall = time.monotonic() - t0
+    parts = proc.stdout.decode("utf-8", "replace").strip().split()
+    if len(parts) != 3:
+        return False, f"seg err rc={proc.returncode}"
+    sc, t_total, size = int(parts[0]), float(parts[1]), int(parts[2])
+    if sc not in (200, 206) or size <= 0:
+        return False, f"seg http={sc} size={size} rc={proc.returncode}"
+    elapsed = max(t_total, wall) if proc.returncode != 0 else t_total
+    ratio = elapsed / dur
+    ok = (proc.returncode == 0) and (elapsed <= dur)
+    return ok, f"http={sc} size={size} t={elapsed:.2f}s dur={dur:.2f}s ratio={ratio:.2f}x"
+
+
+def preferred_groups(entries: list[dict]) -> dict[str, str]:
+    """Choose the authoritative group for each channel name across all sources.
+
+    Ignores m3u.cl because it has no category metadata and maps everything to General.
+    """
+    best: dict[str, tuple[int, str]] = {}
+    for entry in entries:
+        if entry.get("source") == "m3u.cl":
+            continue
+        nk = name_key(entry["name"])
+        rank = SOURCE_RANK.get(entry["source"], 0)
+        if nk not in best or rank > best[nk][0]:
+            best[nk] = (rank, entry["group"])
+    groups = {nk: group for nk, (_, group) in best.items()}
+    groups.update(GROUP_OVERRIDES)
+    return groups
+
+
 def canonical_url(url: str) -> str:
     url = re.sub(r"\?PlaylistM3UCL$", "", url)
     return re.sub(r"\?DVR=$", "?DVR", url)
@@ -511,7 +647,9 @@ def main() -> int:
     parser.add_argument("--workers", type=int, default=24)
     parser.add_argument("--http-timeout", type=int, default=10)
     parser.add_argument("--ffprobe-timeout", type=int, default=12)
+    parser.add_argument("--throughput-timeout", type=int, default=12)
     parser.add_argument("--skip-ffprobe", action="store_true")
+    parser.add_argument("--skip-throughput", action="store_true")
     args = parser.parse_args()
 
     parsed = []
@@ -543,16 +681,19 @@ def main() -> int:
         print(f"loaded extra: {len(entries)} entries")
         parsed += entries
 
+    authoritative_groups = preferred_groups(parsed)
+
     http_ok = []
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         futures = {pool.submit(probe_http, e, args.http_timeout): e for e in parsed}
         for future in as_completed(futures):
             entry = futures[future]
             try:
-                ok, _ = future.result()
+                ok, info = future.result()
             except Exception:
-                ok = False
+                ok, info = False, ""
             if ok:
+                entry["_is_hls"] = info.startswith("hls ")
                 http_ok.append(entry)
     print(f"http check: {len(http_ok)}/{len(parsed)} playable candidates")
 
@@ -568,13 +709,44 @@ def main() -> int:
                 except Exception:
                     ok, has_video = False, False
                 if ok:
-                    if not has_video:
+                    if not has_video and entry["group"] == "General":
                         entry["group"] = "Radio"
                     working.append(entry)
         final = working
         print(f"ffprobe check: {len(final)}/{len(http_ok)} actually streaming")
 
+    if not args.skip_throughput:
+        # Group by hostname so rate-limited CDNs (e.g. joy.nx-pc.edge-apps.net)
+        # are probed sequentially instead of triggering concurrent 401 responses.
+        by_host: dict[str, list[dict]] = {}
+        for entry in final:
+            host = (urlparse(entry["url"]).hostname or "").lower()
+            by_host.setdefault(host, []).append(entry)
+
+        def probe_host_batch(batch: list[dict]) -> list[dict]:
+            passed = []
+            for item in batch:
+                try:
+                    ok, _ = probe_hls_throughput(item, args.throughput_timeout)
+                except Exception:
+                    ok = False
+                if ok:
+                    passed.append(item)
+            return passed
+
+        fast = []
+        with ThreadPoolExecutor(max_workers=args.workers) as pool:
+            futures = [pool.submit(probe_host_batch, batch) for batch in by_host.values()]
+            for future in as_completed(futures):
+                fast.extend(future.result())
+        print(f"hls throughput check: {len(fast)}/{len(final)} real-time")
+        final = fast
+
     merged = dedupe(final)
+    for entry in merged:
+        nk = name_key(entry["name"])
+        if nk in authoritative_groups and entry["group"] != "Radio":
+            entry["group"] = authoritative_groups[nk]
     print(f"merged: {len(merged)} unique channels")
 
     stripped = strip_unneeded_headers(merged, args.http_timeout)
