@@ -5,6 +5,7 @@ Sources:
   - https://iptv-org.github.io/iptv/countries/ar.m3u
   - https://m3u.cl/lista/AR.m3u (channels tagged "| AR" only)
   - Xuper Tigre live list and bundled snapshot (sources/tigre-argentina.m3u)
+  - Extra channel snapshot: sources/argentina-extra.m3u
   - Extra validated entries (commented in EXTRA_BLOCKS)
 
 Every stream is checked in two stages:
@@ -45,9 +46,36 @@ EXTRA_BACKUP = ROOT / "sources" / "argentina-extra.m3u"
 # Extra channels from other public playlists, validated like every other
 # source. La Nación + (LN+) stream taken from the public list at
 # https://github.com/cocojhalex/streamchannels (verified working 2026-12-30).
+# Same source: missing Argentine channels from its ARGENTINA group and its
+# "ARG |" sports channels (verified working 2026-12-30; the build re-checks
+# every stream and drops any that stop working).
 EXTRA_BLOCKS = [
     """#EXTINF:-1 tvg-id="LaNacionPlus.ar" tvg-name="La Nación +" tvg-logo="https://i.imgur.com/vJYzGt1.png" group-title="Noticias",La Nación +
 https://primexclusive.day:443/1444576/5450985/13662
+""",
+    """#EXTINF:-1 tvg-name="Canal 10 Córdoba" tvg-logo="http://dnslivetv.online:80/images/HM3xx55KZnCUdlPuNC1k2CQmSialG6ZFMmnpVE7A3yr_bvIh6r8AdydqEoG338ZwXPT2cA0JaBpaiE9grOVWoQ.png" group-title="General",Canal 10 Córdoba
+https://primexclusive.day:443/1444576/5450985/249548
+""",
+    """#EXTINF:-1 tvg-id="ELTrece.ar" tvg-name="El Trece Internacional" tvg-logo="https://archive.org/download/LatGoABCDE/29-Trece.png" group-title="General",El Trece Internacional
+https://primexclusive.day:443/1444576/5450985/26481
+""",
+    """#EXTINF:-1 tvg-name="RTN Neuquén" tvg-logo="http://www.rtnweb.gob.ar/wp-content/uploads/2017/04/LOGO-RTN-Web.png" group-title="General",RTN Neuquén
+http://media.neuquen.gov.ar/rtn/television/chunklist_w1330236482.m3u8
+""",
+    """#EXTINF:-1 tvg-name="Canal 7 Catamarca" tvg-logo="http://catamarcartv.com/wp-content/uploads/2013/11/Logo-canal-Nosotros.png" group-title="General",Canal 7 Catamarca
+https://stream.arcast.com.ar/canal7catamarca/ngrp:canal7catamarca_all/playlist.m3u8?DVR
+""",
+    """#EXTINF:-1 tvg-id="TNTSPOR" tvg-name="TNT Sports" tvg-logo="https://i.ibb.co/LS0RJrh/tnt-sports-ar.png" group-title="Deportes",TNT Sports
+https://primexclusive.day:443/1444576/5450985/17170
+""",
+    """#EXTINF:-1 tvg-id="TYCINUH" tvg-name="TyC Sports Internacional" tvg-logo="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQCOlEwKbzKhfditqSS_Y0cwJzGzNyCzZKydypjAlmMuekXiLSXno-HTE83SAbh7o0LDg" group-title="Deportes",TyC Sports Internacional
+https://primexclusive.day:443/1444576/5450985/17174
+""",
+    """#EXTINF:-1 tvg-id="DT2SPT" tvg-name="Directv Sports Plus" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/b/be/DirecTV_Sports%2B_Latin_America_%282018%29.png/1200px-DirecTV_Sports%2B_Latin_America_%282018%29.png" group-title="Deportes",Directv Sports Plus
+https://primexclusive.day:443/1444576/5450985/16274
+""",
+    """#EXTINF:-1 tvg-id="Syfy.ar" tvg-name="SyFy" tvg-logo="https://i.ibb.co/QccY2pW/syfy.png" group-title="Series",SyFy
+https://primexclusive.day:443/1444576/5450985/13939
 """,
 ]
 

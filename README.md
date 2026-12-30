@@ -14,8 +14,11 @@ the Super TV app plus a public Argentine list:
 - `sources/argentina-extra.m3u` — curated snapshot of verified Argentine
   channels from public playlists
 - Extra validated entries from other public lists (see `EXTRA_BLOCKS` in
-  `scripts/build.py`), e.g. La Nación + (LN+) from
-  [cocojhalex/streamchannels](https://github.com/cocojhalex/streamchannels)
+  `scripts/build.py`), taken from
+  [cocojhalex/streamchannels](https://github.com/cocojhalex/streamchannels):
+  La Nación + (LN+), TNT Sports, TyC Sports Internacional, Directv Sports Plus,
+  Canal 10 Córdoba, El Trece Internacional, RTN Neuquén, Canal 7 Catamarca and
+  SyFy
 
 The generated list contains only channels that passed two checks when built:
 
@@ -24,9 +27,9 @@ The generated list contains only channels that passed two checks when built:
    (this filters playlists whose variants or segments are dead/geo-blocked).
 
 Duplicates are merged by normalized URL and channel name. At the time of the
-last build the playlist had **276 channels** (142 General, 33 Cine, 20 Deportes,
-16 Noticias, 14 Infantil, 11 Música, 11 Entretenimiento, 11 Documentales,
-9 Series, 5 Cultura, 2 Estilo de vida, 2 Aire libre).
+last build the playlist had **281 channels** (135 General, 33 Cine, 23 Deportes,
+16 Noticias, 14 Infantil, 11 Música, 11 Documentales, 10 Series,
+9 Entretenimiento, 6 Religión, 5 Cultura, 2 Estilo de vida, 2 Aire libre).
 
 The app's Magis provider (live TV catalog) is a dynamic, session-bound service
 and is not a public M3U list, so it is not part of this playlist. The static
@@ -75,7 +78,7 @@ script from an Argentine connection refreshes the working set.
 
 ## Files
 
-- `argentina.m3u` — generated playlist (276 channels at last build)
+- `argentina.m3u` — generated playlist (281 channels at last build)
 - `scripts/build.py` — fetch, validate, merge and write the playlist
 - `sources/tigre-argentina.m3u` — app bundled Tigre Argentina snapshot
 - `sources/argentina-extra.m3u` — verified extra Argentine channels snapshot
