@@ -99,10 +99,34 @@ Tests run from the build machine's network (Argentina); channels that are
 geo-blocked or temporarily down at build time are omitted. Re-running the
 script from an Argentine connection refreshes the working set.
 
+## Verify stream stability
+
+Run `scripts/verify.py` to decode channels continuously with `ffmpeg` and detect
+stalls, buffering, early disconnects, and User-Agent blocks.
+
+Check a subset of channels for 20 seconds each:
+
+```bash
+python3 scripts/verify.py --filter "America|El Trece|Telefe|TN" --duration 20
+```
+
+Check every channel in `argentina.m3u`:
+
+```bash
+python3 scripts/verify.py
+```
+
+Simulate a browser or SS IPTV player on LG webOS (`--ua-mode browser`):
+
+```bash
+python3 scripts/verify.py --ua-mode browser
+```
+
 ## Files
 
 - `argentina.m3u` — generated playlist (274 channels at last build)
 - `scripts/build.py` — fetch, validate, merge and write the playlist
+- `scripts/verify.py` — verify sustained stream playback stability with `ffmpeg`
 - `sources/tigre-argentina.m3u` — app bundled Tigre Argentina snapshot
 - `sources/argentina-extra.m3u` — verified extra Argentine channels snapshot
 
