@@ -799,8 +799,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--max-stall",
         type=float,
-        default=8.0,
-        help="Max buffer underrun seconds before flagging STUTTER (default: 8.0)",
+        default=12.0,
+        help="Max buffer underrun seconds before flagging STUTTER (default: 12.0)",
     )
     parser.add_argument(
         "--workers",

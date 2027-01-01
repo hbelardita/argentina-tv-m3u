@@ -28,6 +28,6 @@ Preconditions:
 
 ## Gotchas
 
-- `scripts/verify.py` decodes without `-re` and measures real playback buffer underrun (`wall_elapsed - decoded_s`) with a default `--max-stall 8.0` threshold (above standard 2s-6s HLS segment cadences). Using `-re` causes false-positive `STUTTER` reports on healthy HLS streams whose segment fetch takes ~2s (such as `Bragado TV`) because `-re` blocks segment `N+1` from downloading until segment `N` finishes playing, unlike VLC or SS IPTV prefetching.
+- `scripts/verify.py` decodes without `-re` and measures real playback buffer underrun (`wall_elapsed - decoded_s`) with a default `--max-stall 12.0` threshold (above HLS segment cadences up to 10-11s such as `Misiones Cuatro`). Using `-re` causes false-positive `STUTTER` reports on healthy HLS streams whose segment fetch takes ~2s (such as `Bragado TV`) because `-re` blocks segment `N+1` from downloading until segment `N` finishes playing, unlike VLC or SS IPTV prefetching.
 - Live streams can have non-zero initial PTS offsets (for example `6.08s` on `El Trece`). Never replace `scripts/verify.py`'s `out_time_us` delta tracking with `ffmpeg -t`.
 - Third-party IPTV streams fluctuate over time. A `STUTTER` with `ratio < 0.85x` (such as `0.80x` on a throttled sports server) is a real buffering signal, not a script bug.

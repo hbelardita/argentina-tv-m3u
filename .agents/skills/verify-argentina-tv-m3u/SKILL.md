@@ -90,5 +90,5 @@ Confirm `$PROOF_DIR` still holds the JSON/log proof artifacts after cleanup.
 ## Helpers
 
 All executable helpers live in `scripts/` and require no extra wrapper:
-- `scripts/verify.py`: sustained playback stability and buffer-underrun checker with `--duration`, `--startup-timeout`, `--max-stall` (default `8.0s`), `--workers`, `--filter`, `--group`, `--ua-mode`, and `--json`.
+- `scripts/verify.py`: sustained playback stability and buffer-underrun checker with `--duration`, `--startup-timeout`, `--max-stall` (default `12.0s`), `--workers`, `--filter`, `--group`, `--ua-mode`, and `--json`.
 - `scripts/build.py`: upstream playlist fetcher, validator (HTTP, `ffprobe`, HLS throughput, VLC UA segment check), deduplicator, and `argentina.m3u` writer.
