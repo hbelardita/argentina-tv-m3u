@@ -92,7 +92,7 @@ https://unlimited1-us.dps.live/perfiltv/perfiltv.smil/perfiltv/livestream2/chunk
 """,
     # Misiones province channels from official broadcaster players (verified 2026-12-30).
     """#EXTINF:-1 tvg-id="DoceMisiones.ar" tvg-name="Canal 12 Misiones" tvg-logo="https://i.imgur.com/agVTEeO.png" group-title="General",Canal 12 Misiones
-https://g3.mc-hor.transport.edge-access.net/a14/ngrp:c12_live01-100129_all/Playlist.m3u8?sense=true
+https://g4.proy-hor.transport.edge-access.net/a14/ngrp:c12_live01-100129_all/c12_live01-100129_720p.m3u8
 """,
     """#EXTINF:-1 tvg-name="Canal 9 Norte Misionero" tvg-logo="https://nortemisionero.com.ar/wp-content/uploads/2022/06/logonorte200.png" group-title="General",Canal 9 Norte Misionero
 https://panel.host-live.com:443/hls/8076/8076.m3u8
