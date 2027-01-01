@@ -5,6 +5,7 @@ Sources:
   - https://iptv-org.github.io/iptv/countries/ar.m3u
   - https://m3u.cl/lista/AR.m3u (channels tagged "| AR" only)
   - Xuper Tigre live list and bundled snapshot (sources/tigre-argentina.m3u)
+  - La Lindilla (frantdse) public Argentine playlist
   - Extra channel snapshot: sources/argentina-extra.m3u
   - Extra validated entries (commented in EXTRA_BLOCKS)
 
@@ -46,6 +47,13 @@ SOURCES = {
 TIGRE_INDEX_URL = "https://raw.githubusercontent.com/compunilla/Tigre/refs/heads/main/lista.txt"
 TIGRE_BACKUP = ROOT / "sources" / "tigre-argentina.m3u"
 EXTRA_BACKUP = ROOT / "sources" / "argentina-extra.m3u"
+
+# La Lindilla (formerly "Lista M3U Vitile"), a public Argentine playlist
+# announced on Reddit (r/BuenosAires, r/ArgentinaIPTV). The repository was
+# renamed once, so a failed fetch is only a warning and never aborts the build.
+LINDILLA_URL = (
+    "https://raw.githubusercontent.com/frantdse/Lista-La-Lindilla/refs/heads/main/lista.m3u"
+)
 
 # Extra channels from other public playlists, validated like every other
 # source. La Nación + (LN+) stream taken from the public list at
@@ -99,6 +107,7 @@ SOURCE_RANK = {
     "tigre": 2,
     "tigre-backup": 1,
     "extra-backup": 1,
+    "lindilla": 1,
     "m3u.cl": 0,
     "extra": 4,
 }
@@ -150,6 +159,11 @@ GROUP_MAP = {
     "cultura": "Cultura",
     "estilo de vida": "Estilo de vida",
     "aire libre": "Aire libre",
+    # La Lindilla group names
+    "general/abierta": "General",
+    "amigis": "General",
+    "variedad": "Entretenimiento",
+    "radios": "General",
 }
 
 GROUP_ORDER = [
@@ -200,6 +214,9 @@ NAME_ALIASES = {
     "ln": "la nacion",
     # P3 backup ESPN feed duplicates the main ESPN channel.
     "espn lat": "espn",
+    # La Lindilla lists El Nueve as "Canal 9" and TV Pública as "Canal Siete".
+    "canal 9": "el nueve",
+    "canal siete": "tv publica",
 }
 
 
@@ -388,12 +405,17 @@ def probe_ffprobe(entry: dict, timeout: int = 12) -> tuple[bool, bool, str]:
     return False, False, (err[-1] if err else f"rc={proc.returncode}")
 
 
-def fetch_playlist(entry: dict, url: str, timeout: int = 10) -> tuple[int, str, str]:
+def fetch_playlist(
+    entry: dict, url: str, timeout: int = 10, user_agent: str | None = None
+) -> tuple[int, str, str]:
     marker = b"\n__EFFECTIVE_URL__:"
+    header_args = (
+        ["-A", user_agent] if user_agent is not None else curl_header_args(entry)
+    )
     cmd = [
         "curl", "-sSL", "--compressed", "--max-time", str(timeout),
         "--connect-timeout", "6", "--max-filesize", "262144",
-    ] + curl_header_args(entry) + [
+    ] + header_args + [
         "-w", "\n__EFFECTIVE_URL__:%{http_code} %{url_effective}",
         url,
     ]
@@ -621,6 +643,45 @@ def strip_unneeded_headers(entries: list[dict], timeout: int = 10) -> int:
     return stripped
 
 
+def probe_segment_status(url: str, timeout: int, user_agent: str) -> int:
+    cmd = [
+        "curl", "-sSL", "-o", "/dev/null",
+        "--max-time", str(timeout), "--connect-timeout", "5",
+        "-r", "0-1023", "-A", user_agent, "-w", "%{http_code}", url,
+    ]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, timeout=timeout + 4)
+    except subprocess.TimeoutExpired:
+        return 0
+    raw = proc.stdout.decode("utf-8", "replace").strip()
+    return int(raw) if raw.isdigit() else 0
+
+
+def hls_needs_default_ua(entry: dict, timeout: int) -> bool:
+    """Return True if an HLS variant or latest segment rejects VLC_UA but accepts DEFAULT_UA."""
+    code, eff, text = fetch_playlist(entry, entry["url"], timeout=timeout, user_agent=VLC_UA)
+    if code < 200 or code >= 300:
+        def_code, _, _ = fetch_playlist(entry, entry["url"], timeout=timeout, user_agent=DEFAULT_UA)
+        return 200 <= def_code < 300
+    stripped = text.lstrip("\ufeff \t\r\n")
+    if "#EXT-X-STREAM-INF" in stripped:
+        variant_url = parse_lowest_variant_url(stripped, eff)
+        if not variant_url:
+            return False
+        code, eff, text = fetch_playlist(entry, variant_url, timeout=timeout, user_agent=VLC_UA)
+        if code < 200 or code >= 300:
+            def_code, _, _ = fetch_playlist(entry, variant_url, timeout=timeout, user_agent=DEFAULT_UA)
+            return 200 <= def_code < 300
+        stripped = text.lstrip("\ufeff \t\r\n")
+    seg = parse_latest_segment(stripped)
+    if not seg:
+        return False
+    seg_url = urljoin(eff, seg[1])
+    if probe_segment_status(seg_url, timeout, VLC_UA) in (200, 206):
+        return False
+    return probe_segment_status(seg_url, timeout, DEFAULT_UA) in (200, 206)
+
+
 def ensure_vlc_user_agent(
     entries: list[dict], timeout: int = 10, workers: int = 16
 ) -> int:
@@ -643,8 +704,11 @@ def ensure_vlc_user_agent(
     def check_batch(batch: list[dict]) -> int:
         count = 0
         for item in batch:
-            ok_vlc, _ = probe_http(item, timeout, user_agent=VLC_UA)
+            ok_vlc, info_vlc = probe_http(item, timeout, user_agent=VLC_UA)
             if ok_vlc:
+                if info_vlc.startswith("hls ") and hls_needs_default_ua(item, timeout):
+                    item.setdefault("opts", []).append(f"http-user-agent={DEFAULT_UA}")
+                    count += 1
                 continue
             ok_default, _ = probe_http(item, timeout, user_agent=DEFAULT_UA)
             if ok_default:
@@ -711,6 +775,15 @@ def main() -> int:
         tigre_entries += len(entries)
         parsed += entries
     print(f"fetched tigre (live): {tigre_entries} entries")
+
+    try:
+        lindilla_text = fetch(LINDILLA_URL)
+    except Exception as exc:
+        print(f"warning: could not fetch La Lindilla playlist: {exc}", file=sys.stderr)
+    else:
+        entries = parse_m3u(lindilla_text, "lindilla")
+        print(f"fetched lindilla: {len(entries)} entries")
+        parsed += entries
 
     if TIGRE_BACKUP.exists():
         entries = parse_m3u(TIGRE_BACKUP.read_text(encoding="utf-8-sig"), "tigre-backup")
