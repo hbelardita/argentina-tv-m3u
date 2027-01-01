@@ -100,6 +100,28 @@ https://panel.host-live.com:443/hls/8076/8076.m3u8
     """#EXTINF:-1 tvg-name="CVI Canal 5 Iguazú" tvg-logo="https://cvinoticias.com/wp-content/uploads/2022/11/cropped-cropped-logo-cvi-blanco-solo-1-192x192.png" group-title="General",CVI Canal 5 Iguazú
 https://panel.host-live.com:443/hls/8078/8078.m3u8
 """,
+    # Cable / International channels from radiosargentina.com.ar/TVAR.m3u (verified 2027-01-01).
+    """#EXTINF:-1 tvg-name="AMC" tvg-logo="https://radiosargentina.com.ar/png/VI---AMC.png" group-title="Cine",AMC
+https://amc-amcespanol-1-us.vizio.wurl.tv/playlist.m3u8
+""",
+    """#EXTINF:-1 tvg-name="Bloomberg" tvg-logo="https://radiosargentina.com.ar/png/VIBLOOMB.png" group-title="Noticias",Bloomberg
+https://bloomberg.com/media-manifest/streams/us.m3u8
+""",
+    """#EXTINF:-1 tvg-name="TVE 24h" tvg-logo="https://radiosargentina.com.ar/png/VITVE24h.png" group-title="Noticias",TVE 24h
+https://ztnr.rtve.es/ztnr/1694255.m3u8
+""",
+    """#EXTINF:-1 tvg-name="NHK World" tvg-logo="https://radiosargentina.com.ar/png/VI---NHK.png" group-title="Noticias",NHK World
+https://media-osa.hls.nhkworld.jp/hls/w/live/master.m3u8
+""",
+    """#EXTINF:-1 tvg-name="Galicia TV" tvg-logo="https://radiosargentina.com.ar/png/VIGALICI.png" group-title="General",Galicia TV
+https://crtvg-europa.flumotion.cloud/playlist_dvr.m3u8
+""",
+    """#EXTINF:-1 tvg-name="Fashion TV" tvg-logo="https://radiosargentina.com.ar/png/VI---FTV.png" group-title="Estilo de vida",Fashion TV
+https://edge-fast3.evrideo.tv/bfdbb576-83f7-11f0-9f89-0200170e3e04_1000028043_HLS/manifest.m3u8
+""",
+    """#EXTINF:-1 tvg-name="AN24 TV" tvg-logo="https://radiosargentina.com.ar/png/VIALERTN.png" group-title="Noticias",AN24 TV
+https://media.cdnvid.com/public/an24tv.m3u8
+""",
 ]
 
 SOURCE_RANK = {
